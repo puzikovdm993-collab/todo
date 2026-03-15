@@ -1,0 +1,77 @@
+body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #f5f5f5;
+    display: flex;
+    justify-content: center;
+    padding: 2rem;
+    margin: 0;
+}
+#app {
+    width: 100%;
+    max-width: 500px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    padding: 2rem;
+}
+#app.loading {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 200px;
+    color: #999;
+}
+h1 {
+    font-size: 1.8rem;
+    margin-top: 0;
+    margin-bottom: 1.5rem;
+    color: #333;
+}
+.add-todo {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 0.5rem;
+}
+.add-todo input {
+    flex: 1;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    font-size: 1rem;
+    outline: none;
+}
+.add-todo input:focus {
+    border-color: #0066ff;
+}
+.add-todo button {
+    padding: 10px 18px;
+    background: #0066ff;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.add-todo button:hover {
+    background: #0052cc;
+}
+.error-message {
+    color: #ff4444;
+    font-size: 0.9rem;
+    min-height: 1.2rem;
+    margin-bottom: 0.5rem;
+}
+.todo-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+todo-item {
+    display: block;
+    animation: fadeIn 0.3s ease;
+}
