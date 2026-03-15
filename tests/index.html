@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Todo App Tests</title>
+    <link rel="stylesheet" href="../style.css">
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-suite {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-suite h2 {
+            margin-top: 0;
+            color: #333;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+        .test {
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .test.pass {
+            background: #d4edda;
+            color: #155724;
+        }
+        .test.fail {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .test-icon {
+            font-weight: bold;
+            font-size: 18px;
+        }
+        .summary {
+            background: #e7f3ff;
+            border: 1px solid #b6d4fe;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .summary h1 {
+            margin: 0 0 10px 0;
+            color: #084298;
+        }
+        .stats {
+            display: flex;
+            gap: 20px;
+            font-size: 18px;
+        }
+        .stat-pass { color: #155724; }
+        .stat-fail { color: #721c24; }
+        .error-message {
+            font-size: 12px;
+            margin-left: 30px;
+            color: #721c24;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="summary">
+        <h1>🧪 Test Results</h1>
+        <div class="stats">
+            <span class="stat-pass">✓ Passed: <span id="pass-count">0</span></span>
+            <span class="stat-fail">✗ Failed: <span id="fail-count">0</span></span>
+            <span>Total: <span id="total-count">0</span></span>
+        </div>
+    </div>
+    <div id="test-results"></div>
+
+    <script type="module">
+        import Store from '../js/store.js';
+        import { addTodo, removeTodo } from '../js/actions.js';
+
+        // Test runner utilities
+        const results = { pass: 0, fail: 0 };
+        const testResultsEl = document.getElementById('test-results');
+
+        function createTestSuite(title) {
+            const suite = document.createElement('div');
+            suite.className = 'test-suite';
+            suite.innerHTML = `<h2>${title}</h2>`;
+            return suite;
+        }
+
+        function addTest(suite, name, passed, error = null) {
+            const test = document.createElement('div');
+            test.className = `test ${passed ? 'pass' : 'fail'}`;
+            test.innerHTML = `
+                <span class="test-icon">${passed ? '✓' : '✗'}</span>
+                <span>${name}</span>
+            `;
+            if (error) {
+                const errorMsg = document.createElement('div');
+                errorMsg.className = 'error-message';
+                errorMsg.textContent = error;
+                test.appendChild(errorMsg);
+            }
+            suite.appendChild(test);
+            
+            if (passed) results.pass++;
+            else results.fail++;
+            
+            updateSummary();
+        }
+
+        function updateSummary() {
+            document.getElementById('pass-count').textContent = results.pass;
+            document.getElementById('fail-count').textContent = results.fail;
+            document.getElementById('total-count').textContent = results.pass + results.fail;
+        }
+
+        // ============ STORE TESTS ============
+        const storeSuite = createTestSuite('Store Tests');
+        testResultsEl.appendChild(storeSuite);
+
+        try {
+            // Test 1: Initial state
+            {
+                const initialState = { todos: [], filter: 'all' };
+                const store = new Store(initialState);
+                const state = store.getState();
+                const passed = JSON.stringify(state) === JSON.stringify(initialState);
+                addTest(storeSuite, 'Should initialize with provided state', passed);
+            }
+
+            // Test 2: Default initial state
+            {
+                const store = new Store();
+                const state = store.getState();
+                const passed = JSON.stringify(state) === '{}';
+                addTest(storeSuite, 'Should have empty object as default state', passed);
+            }
+
+            // Test 3: setState updates state
+            {
+                const store = new Store({ count: 0 });
+                store.setState({ count: 5 });
+                const passed = store.getState().count === 5;
+                addTest(storeSuite, 'Should update state with setState', passed);
+            }
+
+            // Test 4: setState does shallow merge
+            {
+                const store = new Store({ a: 1, b: 2 });
+                store.setState({ b: 3, c: 4 });
+                const state = store.getState();
+                const passed = state.a === 1 && state.b === 3 && state.c === 4;
+                addTest(storeSuite, 'Should perform shallow merge on setState', passed);
+            }
+
+            // Test 5: getState returns copy
+            {
+                const store = new Store({ items: [1, 2, 3] });
+                const state = store.getState();
+                state.items.push(4);
+                const passed = store.getState().items.length === 3;
+                addTest(storeSuite, 'Should return copy of state (immutability)', passed);
+            }
+
+            // Test 6: subscribe adds listener
+            {
+                const store = new Store({ value: 0 });
+                let called = false;
+                store.subscribe(() => { called = true; });
+                store.setState({ value: 1 });
+                const passed = called === true;
+                addTest(storeSuite, 'Should call listeners on state change', passed);
+            }
+
+            // Test 7: subscribe returns unsubscribe function
+            {
+                const store = new Store({ value: 0 });
+                let callCount = 0;
+                const unsubscribe = store.subscribe(() => { callCount++; });
+                store.setState({ value: 1 });
+                unsubscribe();
+                store.setState({ value: 2 });
+                const passed = callCount === 1;
+                addTest(storeSuite, 'Should return working unsubscribe function', passed);
+            }
+
+            // Test 8: Multiple listeners
+            {
+                const store = new Store({});
+                let count1 = 0, count2 = 0;
+                store.subscribe(() => count1++);
+                store.subscribe(() => count2++);
+                store.setState({ x: 1 });
+                const passed = count1 === 1 && count2 === 1;
+                addTest(storeSuite, 'Should notify all listeners', passed);
+            }
+
+        } catch (e) {
+            addTest(storeSuite, 'Store tests crashed', false, e.message);
+        }
+
+        // ============ ACTIONS TESTS ============
+        const actionsSuite = createTestSuite('Actions Tests');
+        testResultsEl.appendChild(actionsSuite);
+
+        try {
+            // Test 1: addTodo with valid text
+            {
+                const store = new Store({ todos: [] });
+                const result = addTodo(store, 'Test todo');
+                const state = store.getState();
+                const passed = result === true && 
+                              state.todos.length === 1 && 
+                              state.todos[0].text === 'Test todo';
+                addTest(actionsSuite, 'addTodo should add todo with valid text', passed);
+            }
+
+            // Test 2: addTodo trims whitespace
+            {
+                const store = new Store({ todos: [] });
+                addTodo(store, '   Trimmed todo   ');
+                const passed = store.getState().todos[0].text === 'Trimmed todo';
+                addTest(actionsSuite, 'addTodo should trim whitespace', passed);
+            }
+
+            // Test 3: addTodo rejects empty string
+            {
+                const store = new Store({ todos: [] });
+                const result = addTodo(store, '');
+                const passed = result === false && store.getState().todos.length === 0;
+                addTest(actionsSuite, 'addTodo should reject empty string', passed);
+            }
+
+            // Test 4: addTodo rejects whitespace-only string
+            {
+                const store = new Store({ todos: [] });
+                const result = addTodo(store, '   ');
+                const passed = result === false && store.getState().todos.length === 0;
+                addTest(actionsSuite, 'addTodo should reject whitespace-only string', passed);
+            }
+
+            // Test 5: addTodo generates unique id
+            {
+                const store = new Store({ todos: [] });
+                addTodo(store, 'Todo 1');
+                addTodo(store, 'Todo 2');
+                const todos = store.getState().todos;
+                const passed = todos[0].id !== todos[1].id;
+                addTest(actionsSuite, 'addTodo should generate unique ids', passed);
+            }
+
+            // Test 6: addTodo appends to existing todos
+            {
+                const store = new Store({ todos: [{ id: 1, text: 'Existing' }] });
+                addTodo(store, 'New todo');
+                const todos = store.getState().todos;
+                const passed = todos.length === 2 && 
+                              todos[0].text === 'Existing' && 
+                              todos[1].text === 'New todo';
+                addTest(actionsSuite, 'addTodo should append to existing todos', passed);
+            }
+
+            // Test 7: removeTodo removes by id
+            {
+                const store = new Store({ 
+                    todos: [
+                        { id: 1, text: 'Keep' },
+                        { id: 2, text: 'Remove' },
+                        { id: 3, text: 'Also keep' }
+                    ] 
+                });
+                removeTodo(store, 2);
+                const todos = store.getState().todos;
+                const passed = todos.length === 2 && 
+                              todos.every(t => t.id !== 2);
+                addTest(actionsSuite, 'removeTodo should remove todo by id', passed);
+            }
+
+            // Test 8: removeTodo with non-existent id
+            {
+                const store = new Store({ todos: [{ id: 1, text: 'Only todo' }] });
+                removeTodo(store, 999);
+                const todos = store.getState().todos;
+                const passed = todos.length === 1 && todos[0].id === 1;
+                addTest(actionsSuite, 'removeTodo should handle non-existent id', passed);
+            }
+
+            // Test 9: removeTodo from empty list
+            {
+                const store = new Store({ todos: [] });
+                removeTodo(store, 1);
+                const passed = store.getState().todos.length === 0;
+                addTest(actionsSuite, 'removeTodo should handle empty list', passed);
+            }
+
+            // Test 10: removeTodo preserves other todos
+            {
+                const store = new Store({ 
+                    todos: [
+                        { id: 1, text: 'First' },
+                        { id: 2, text: 'Second' },
+                        { id: 3, text: 'Third' }
+                    ] 
+                });
+                removeTodo(store, 2);
+                const todos = store.getState().todos;
+                const passed = todos.length === 2 &&
+                              todos[0].id === 1 &&
+                              todos[1].id === 3;
+                addTest(actionsSuite, 'removeTodo should preserve order of remaining todos', passed);
+            }
+
+        } catch (e) {
+            addTest(actionsSuite, 'Actions tests crashed', false, e.message);
+        }
+
+        // ============ DB MOCK TESTS ============
+        const dbSuite = createTestSuite('DB Module Structure Tests');
+        testResultsEl.appendChild(dbSuite);
+
+        try {
+            // Test that DB module exports exist
+            {
+                const dbModule = await import('../js/db.js');
+                const hasOpenDB = typeof dbModule.openDB === 'function';
+                const hasSaveState = typeof dbModule.saveState === 'function';
+                const hasLoadState = typeof dbModule.loadState === 'function';
+                const passed = hasOpenDB && hasSaveState && hasLoadState;
+                addTest(dbSuite, 'DB module should export openDB, saveState, loadState', passed);
+            }
+
+        } catch (e) {
+            addTest(dbSuite, 'DB module tests failed', false, e.message);
+        }
+
+        console.log(`Tests completed: ${results.pass} passed, ${results.fail} failed`);
+    </script>
+</body>
+</html>
